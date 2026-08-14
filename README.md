@@ -1,98 +1,142 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Hệ thống thu thập & phân tích trend TikTok / Shopee cho Affiliate
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+Hệ thống backend tự động đồng bộ sản phẩm, doanh số và hiệu suất video từ **TikTok Shop** & **Shopee Affiliate**, tính điểm trending theo thời gian thực và cung cấp REST API / Swagger UI phục vụ việc chọn sản phẩm làm affiliate.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## 🚀 Tech Stack
 
-## Description
+- **Framework**: NestJS (TypeScript)
+- **Database**: PostgreSQL (TypeORM)
+- **Cache/Token Store**: Redis (hỗ trợ in-memory fallback)
+- **Scheduler**: `@nestjs/schedule` (Cron jobs)
+- **API Docs**: Swagger UI (`/api/docs`)
+- **Security**: Mã hóa token AES-256-GCM, ký request HMAC-SHA256
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+---
 
-## Project setup
+## 📁 Cấu trúc thư mục
 
-```bash
-$ npm install
+```
+src/
+├── common/
+│   ├── enums/                      # PlatformType (tiktok, shopee), SyncStatus
+│   ├── filters/                    # HttpExceptionFilter
+│   ├── interceptors/              # LoggingInterceptor (thời gian xử lý request)
+│   ├── redis/                      # RedisModule & RedisService (có fallback)
+│   └── utils/
+│       ├── encryption.util.ts      # AES-256-GCM encrypt/decrypt token
+│       └── hmac-sign.util.ts       # HMAC-SHA256 signature cho TikTok & Shopee
+├── config/
+│   └── configuration.ts            # Quản lý config môi trường
+├── modules/
+│   ├── platform-connection/        # Quản lý token & credentials của Shop/Affiliate
+│   ├── tiktok/                     # TikTok Open API client & Auth service
+│   ├── shopee/                     # Shopee Open API client & Auth service
+│   ├── products/                   # Quản lý sản phẩm, time-series snapshots, video stats
+│   ├── trending/                   # Thuật toán tính Trend Score & ranking
+│   └── scheduler/                  # Cron jobs điều phối đồng bộ tự động & logs
+├── app.module.ts
+└── main.ts
 ```
 
-## Compile and run the project
+---
+
+## 🛠️ Cài đặt & Khởi chạy
+
+### 1. Khởi động PostgreSQL & Redis qua Docker
 
 ```bash
-# development
-$ npm run start
-
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
+docker compose up -d
 ```
 
-## Run tests
+### 2. Thiết lập biến môi trường
+
+Tạo file `.env` từ `.env.example`:
 
 ```bash
-# unit tests
-$ npm run test
-
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
+cp .env.example .env
 ```
 
-## Deployment
+Cập nhật các thông số cần thiết:
+```env
+PORT=3000
+DB_HOST=localhost
+DB_PORT=5432
+DB_USERNAME=postgres
+DB_PASSWORD=postgres
+DB_NAME=crawl_db
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+REDIS_HOST=localhost
+REDIS_PORT=6379
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+ENCRYPTION_KEY=my_super_secret_aes_encryption_key_32_chars!
+
+# TikTok Shop Open API (Tùy chọn khi chạy thực tế)
+TIKTOK_APP_KEY=your_tiktok_app_key
+TIKTOK_APP_SECRET=your_tiktok_app_secret
+
+# Shopee Open API (Tùy chọn khi chạy thực tế)
+SHOPEE_PARTNER_ID=your_shopee_partner_id
+SHOPEE_PARTNER_KEY=your_shopee_partner_key
+```
+
+### 3. Cài đặt dependencies & Chạy server
 
 ```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+# Cài đặt thư viện
+npm install
+
+# Chạy chế độ development (watch mode)
+npm run start:dev
+
+# Build & Chạy production
+npm run build
+npm run start:prod
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+---
 
-## Resources
+## 📖 Swagger API Documentation
 
-Check out a few resources that may come in handy when working with NestJS:
+Truy cập giao diện Swagger UI để test trực tiếp tất cả API:
+👉 **[http://localhost:3000/api/docs](http://localhost:3000/api/docs)**
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+---
 
-## Support
+## 📡 Danh sách Endpoints chính
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+### 1. Platform Connections (`/platform-connections`)
+- `POST /platform-connections`: Lưu/cập nhật thông tin kết nối TikTok / Shopee (token được tự động mã hóa AES-256-GCM).
+- `GET /platform-connections`: Danh sách các kết nối đang hoạt động.
+- `GET /platform-connections/:id`: Chi tiết 1 kết nối.
+- `DELETE /platform-connections/:id`: Xóa kết nối.
 
-## Stay in touch
+### 2. Products (`/products`)
+- `GET /products`: Tra cứu danh sách sản phẩm (hỗ trợ lọc `platform`, `category`, tìm kiếm `search`, phân trang `page`, `limit`, sắp xếp `sortBy`).
+- `GET /products/categories`: Danh sách các ngành hàng hiện có.
+- `GET /products/:id`: Chi tiết 1 sản phẩm kèm snapshot, video stats và trend score.
+- `GET /products/:id/history`: Lịch sử time-series snapshots theo thời gian.
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+### 3. Trending (`/trending`)
+- `GET /trending`: Lấy top sản phẩm đang lên trend (lọc theo `period` = `24h` / `7d`, `category`, `platform`, `minSales`).
+- `POST /trending/recalculate`: Kích hoạt tính toán lại điểm trend tức thời.
 
-## License
+### 4. Synchronization (`/sync`)
+- `POST /sync/trigger`: Trigger đồng bộ dữ liệu thủ công (có thể truyền `?platform=tiktok` hoặc `?platform=shopee` hoặc để trống để sync toàn bộ).
+- `GET /sync/logs`: Xem lịch sử và trạng thái các lần đồng bộ gần nhất.
+- `GET /sync/status`: Kiểm tra trạng thái sync hiện tại và mốc thời gian lần sync gần nhất.
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+---
+
+## 📊 Công thức tính Trend Score
+
+```
+sales_growth_rate = (sales_count_now - sales_count_prev) / GREATEST(sales_count_prev, 1)
+view_growth_rate  = (views_now - views_prev) / GREATEST(views_prev, 1)
+
+# Với TikTok (có số liệu video):
+trend_score = (sales_growth_rate * 0.7) + (view_growth_rate * 0.3)
+
+# Với Shopee (hoặc sản phẩm không có video):
+trend_score = sales_growth_rate * 1.0
+```
+- Kết quả được chuẩn hóa sang thang điểm dương và lưu trữ độc lập theo từng chu kỳ (`24h`, `7d`).

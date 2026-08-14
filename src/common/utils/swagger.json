@@ -1,0 +1,509 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "TikTok & Shopee Trend Affiliate System API",
+    "description": "API backend for syncing, analyzing, and ranking trending products from TikTok Shop and Shopee Affiliate.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:3000",
+      "description": "Local Development Server"
+    }
+  ],
+  "tags": [
+    {
+      "name": "System",
+      "description": "System health and endpoints index"
+    },
+    {
+      "name": "Platform Connections",
+      "description": "Manage TikTok & Shopee Shop credentials and tokens"
+    },
+    {
+      "name": "Products",
+      "description": "Search, filter and retrieve products & historical data"
+    },
+    {
+      "name": "Trending",
+      "description": "Calculate and query top trending products"
+    },
+    {
+      "name": "Sync",
+      "description": "Trigger and monitor scheduled synchronization jobs"
+    }
+  ],
+  "paths": {
+    "/": {
+      "get": {
+        "tags": ["System"],
+        "summary": "API System Info & Endpoints Index",
+        "operationId": "getSystemInfo",
+        "responses": {
+          "200": {
+            "description": "System information",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": { "type": "string", "example": "TikTok & Shopee Trend Affiliate System API" },
+                    "version": { "type": "string", "example": "1.0.0" },
+                    "status": { "type": "string", "example": "operational" },
+                    "documentation": { "type": "string", "example": "/api/docs" },
+                    "endpoints": { "type": "object" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/platform-connections": {
+      "post": {
+        "tags": ["Platform Connections"],
+        "summary": "Save or update credentials/tokens for TikTok Shop or Shopee",
+        "operationId": "createOrUpdateConnection",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateConnectionDto" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Connection saved successfully",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PlatformConnection" }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": ["Platform Connections"],
+        "summary": "List all active platform connections",
+        "operationId": "listConnections",
+        "responses": {
+          "200": {
+            "description": "List of connections",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/PlatformConnection" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/platform-connections/{id}": {
+      "get": {
+        "tags": ["Platform Connections"],
+        "summary": "Get details of a platform connection",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Connection details",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PlatformConnection" }
+              }
+            }
+          },
+          "404": { "description": "Connection not found" }
+        }
+      },
+      "delete": {
+        "tags": ["Platform Connections"],
+        "summary": "Delete a platform connection",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Platform connection deleted successfully"
+          },
+          "404": { "description": "Connection not found" }
+        }
+      }
+    },
+    "/products": {
+      "get": {
+        "tags": ["Products"],
+        "summary": "Get list of products with filtering, search and pagination",
+        "parameters": [
+          { "name": "platform", "in": "query", "schema": { "type": "string", "enum": ["tiktok", "shopee"] } },
+          { "name": "category", "in": "query", "schema": { "type": "string" }, "example": "Thời trang" },
+          { "name": "search", "in": "query", "schema": { "type": "string" }, "example": "tai nghe" },
+          { "name": "page", "in": "query", "schema": { "type": "integer", "default": 1 } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 20 } },
+          { "name": "sortBy", "in": "query", "schema": { "type": "string", "enum": ["salesCount", "price", "rating", "createdAt", "updatedAt"], "default": "salesCount" } },
+          { "name": "sortOrder", "in": "query", "schema": { "type": "string", "enum": ["ASC", "DESC"], "default": "DESC" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of products",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": { "type": "array", "items": { "$ref": "#/components/schemas/Product" } },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "total": { "type": "integer" },
+                        "page": { "type": "integer" },
+                        "limit": { "type": "integer" },
+                        "totalPages": { "type": "integer" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/products/categories": {
+      "get": {
+        "tags": ["Products"],
+        "summary": "Get list of distinct product categories",
+        "responses": {
+          "200": {
+            "description": "List of categories",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "type": "string" },
+                  "example": ["Thời trang", "Công nghệ", "Gia dụng", "Mỹ phẩm"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/products/{id}": {
+      "get": {
+        "tags": ["Products"],
+        "summary": "Get product detail by ID",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Product details",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Product" }
+              }
+            }
+          },
+          "404": { "description": "Product not found" }
+        }
+      }
+    },
+    "/products/{id}/history": {
+      "get": {
+        "tags": ["Products"],
+        "summary": "Get time-series snapshots history of a specific product",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 50 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Historical snapshots",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/ProductSnapshot" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/trending": {
+      "get": {
+        "tags": ["Trending"],
+        "summary": "Get top trending products ranked by trend_score",
+        "parameters": [
+          { "name": "platform", "in": "query", "schema": { "type": "string", "enum": ["tiktok", "shopee"] } },
+          { "name": "category", "in": "query", "schema": { "type": "string" } },
+          { "name": "period", "in": "query", "schema": { "type": "string", "enum": ["24h", "7d"], "default": "24h" } },
+          { "name": "page", "in": "query", "schema": { "type": "integer", "default": 1 } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 20 } },
+          { "name": "minSales", "in": "query", "schema": { "type": "integer", "default": 0 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Top trending products",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": { "type": "array", "items": { "$ref": "#/components/schemas/TrendingProductItem" } },
+                    "meta": { "type": "object" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/trending/recalculate": {
+      "post": {
+        "tags": ["Trending"],
+        "summary": "Manually trigger recalculation of trend scores",
+        "responses": {
+          "201": {
+            "description": "Recalculation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "processed": { "type": "integer", "example": 40 },
+                    "scoresCreated": { "type": "integer", "example": 80 }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sync/trigger": {
+      "post": {
+        "tags": ["Sync"],
+        "summary": "Manually trigger data synchronization from TikTok / Shopee",
+        "parameters": [
+          { "name": "platform", "in": "query", "schema": { "type": "string", "enum": ["tiktok", "shopee"] } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sync results summary",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "example": {
+                    "tiktok": { "synced": 20, "status": "success" },
+                    "shopee": { "synced": 15, "status": "success" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sync/logs": {
+      "get": {
+        "tags": ["Sync"],
+        "summary": "View recent synchronization logs",
+        "parameters": [
+          { "name": "platform", "in": "query", "schema": { "type": "string", "enum": ["tiktok", "shopee"] } },
+          { "name": "status", "in": "query", "schema": { "type": "string", "enum": ["success", "failed", "partial"] } },
+          { "name": "page", "in": "query", "schema": { "type": "integer", "default": 1 } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 20 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated sync logs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": { "type": "array", "items": { "$ref": "#/components/schemas/SyncLog" } },
+                    "meta": { "type": "object" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sync/status": {
+      "get": {
+        "tags": ["Sync"],
+        "summary": "Get current sync status and last run timestamps",
+        "responses": {
+          "200": {
+            "description": "Sync status summary",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "isSyncing": { "type": "boolean", "example": false },
+                    "lastSync": { "type": "object" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CreateConnectionDto": {
+        "type": "object",
+        "required": ["platform", "externalShopId", "accessToken", "refreshToken", "expiresAt"],
+        "properties": {
+          "platform": { "type": "string", "enum": ["tiktok", "shopee"], "example": "tiktok" },
+          "externalShopId": { "type": "string", "example": "vn_shop_12345" },
+          "accessToken": { "type": "string", "example": "your_access_token_here" },
+          "refreshToken": { "type": "string", "example": "your_refresh_token_here" },
+          "expiresAt": { "type": "string", "format": "date-time", "example": "2026-12-31T23:59:59.000Z" },
+          "isActive": { "type": "boolean", "default": true }
+        }
+      },
+      "PlatformConnection": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "platform": { "type": "string", "enum": ["tiktok", "shopee"] },
+          "externalShopId": { "type": "string" },
+          "expiresAt": { "type": "string", "format": "date-time" },
+          "isActive": { "type": "boolean" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "isExpired": { "type": "boolean" }
+        }
+      },
+      "Product": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "platform": { "type": "string", "enum": ["tiktok", "shopee"] },
+          "externalProductId": { "type": "string" },
+          "name": { "type": "string" },
+          "category": { "type": "string" },
+          "price": { "type": "number" },
+          "currency": { "type": "string", "example": "VND" },
+          "thumbnailUrl": { "type": "string" },
+          "affiliateLink": { "type": "string" },
+          "commissionRate": { "type": "number", "example": 12.5 },
+          "salesCount": { "type": "integer", "example": 1540 },
+          "rating": { "type": "number", "example": 4.8 },
+          "rawData": { "type": "object" },
+          "isActive": { "type": "boolean" },
+          "snapshots": { "type": "array", "items": { "$ref": "#/components/schemas/ProductSnapshot" } },
+          "videoStats": { "type": "array", "items": { "$ref": "#/components/schemas/VideoStat" } },
+          "trendScores": { "type": "array", "items": { "$ref": "#/components/schemas/TrendScore" } },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "ProductSnapshot": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "productId": { "type": "string", "format": "uuid" },
+          "salesCount": { "type": "integer", "example": 1540 },
+          "price": { "type": "number", "example": 199000 },
+          "videoViews": { "type": "integer", "example": 85200 },
+          "videoCount": { "type": "integer", "example": 3 },
+          "capturedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "VideoStat": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "productId": { "type": "string", "format": "uuid" },
+          "externalVideoId": { "type": "string" },
+          "views": { "type": "integer", "example": 45000 },
+          "likes": { "type": "integer", "example": 2300 },
+          "shares": { "type": "integer", "example": 180 },
+          "comments": { "type": "integer", "example": 95 },
+          "capturedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "TrendScore": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "productId": { "type": "string", "format": "uuid" },
+          "score": { "type": "number", "example": 85.5 },
+          "salesGrowthRate": { "type": "number", "example": 0.45 },
+          "viewGrowthRate": { "type": "number", "example": 0.72 },
+          "period": { "type": "string", "example": "24h" },
+          "calculatedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "TrendingProductItem": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "platform": { "type": "string", "enum": ["tiktok", "shopee"] },
+          "externalProductId": { "type": "string" },
+          "name": { "type": "string" },
+          "category": { "type": "string" },
+          "price": { "type": "number" },
+          "currency": { "type": "string" },
+          "thumbnailUrl": { "type": "string" },
+          "affiliateLink": { "type": "string" },
+          "commissionRate": { "type": "number" },
+          "salesCount": { "type": "integer" },
+          "rating": { "type": "number" },
+          "trend": {
+            "type": "object",
+            "properties": {
+              "score": { "type": "number", "example": 85.5 },
+              "salesGrowthRate": { "type": "number", "example": 0.45 },
+              "viewGrowthRate": { "type": "number", "example": 0.72 },
+              "period": { "type": "string", "example": "24h" },
+              "calculatedAt": { "type": "string", "format": "date-time" }
+            }
+          }
+        }
+      },
+      "SyncLog": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "platform": { "type": "string", "enum": ["tiktok", "shopee"] },
+          "status": { "type": "string", "enum": ["success", "failed", "partial"] },
+          "itemsSynced": { "type": "integer", "example": 42 },
+          "errorMessage": { "type": "string", "nullable": true },
+          "startedAt": { "type": "string", "format": "date-time" },
+          "finishedAt": { "type": "string", "format": "date-time", "nullable": true },
+          "createdAt": { "type": "string", "format": "date-time" }
+        }
+      }
+    }
+  }
+}
